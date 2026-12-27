@@ -11,6 +11,7 @@ import { fileURLToPath } from 'url';
 
 import { setupSocketHandlers } from './sockets/chatSocket.js';
 import { logger, requestLogger, errorHandler } from './utils/logger.js';
+import { startExpiryJob } from './utils/expiryJob.js';
 
 // Route imports
 import authRouter from './routes/auth.js';
@@ -185,6 +186,7 @@ async function startServer() {
     });
 
     logger.info('MongoDB Connected Successfully');
+    startExpiryJob();
 
     server.listen(PORT, () => {
       logger.info(`Backend server started on http://localhost:${PORT}`);

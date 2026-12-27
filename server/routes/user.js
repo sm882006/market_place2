@@ -200,4 +200,52 @@ router.get('/activity', verifyToken, async (req, res, next) => {
   }
 });
 
+// GET /api/user/seller-stats (seller dashboard metrics)
+router.get('/seller-stats', verifyToken, async (req, res, next) => {
+  try {
+    const userId = req.user.id || req.user._id;
+    const username = req.user.username;
+
+    const [activeProducts, activeRentals, pendingProducts, pendingRentals, completedOrders] =
+      await Promise.all([
+        Product.countDocuments({
+          $or: [{ sellerId: userId }, { sellerUsername: username }],
+          status: 'available',
+        }),
+        Rental.countDocuments({
+          $or: [{ ownerId: userId }, { ownerUsername: username }],
+          status: 'available',
+        }),
+        Product.countDocuments({
+          $or: [{ sellerId: userId }, { sellerUsername: username }],
+          status: 'pending',
+        }),
+        Rental.countDocuments({
+          $or: [{ ownerId: userId }, { ownerUsername: username }],
+          status: 'pending',
+        }),
+        Order.find({
+          $or: [{ sellerId: userId }, { sellerUsername: username }],
+          status: { $in: ['completed', 'approved', 'returned'] },
+        }).select('totalAmount price orderType'),
+      ]);
+
+    const totalEarnings = completedOrders.reduce(
+      (sum, o) => sum + (Number(o.totalAmount) || Number(o.price) || 0),
+      0
+    );
+
+    return res.json({
+      activeListings: activeProducts + activeRentals,
+      activeProducts,
+      activeRentals,
+      pendingRequests: pendingProducts + pendingRentals,
+      completedOrders: completedOrders.length,
+      totalEarnings,
+    });
+  } catch (err) {
+    return next(err);
+  }
+});
+
 export default router;

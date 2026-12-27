@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import LoginPromptModal from '../../components/LoginPromptModal';
+import { useWishlist } from '../../hooks/useWishlist';
 import './BuySell.css';
 
 const BuySell = () => {
@@ -114,24 +115,7 @@ const [maxPrice, setMaxPrice] = useState('');
     }
   };
 
-  const [wishlist, setWishlist] = useState(() => {
-  return JSON.parse(localStorage.getItem('campusmart-wishlist') || '[]');
-});
-
-const toggleWishlist = (productId) => {
-  setWishlist((prev) => {
-    const updated = prev.includes(productId)
-      ? prev.filter((id) => id !== productId)
-      : [...prev, productId];
-
-    localStorage.setItem(
-      'campusmart-wishlist',
-      JSON.stringify(updated)
-    );
-
-    return updated;
-  });
-};
+  const { wishlist, toggleWishlist } = useWishlist();
 
   const filtered = products
   .filter((product) => {

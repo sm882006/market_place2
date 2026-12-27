@@ -39,6 +39,75 @@ router.get('/stats', async (req, res) => {
   }
 });
 
+// GET /api/admin/analytics
+router.get('/analytics', async (req, res) => {
+  try {
+    const fourWeeksAgo = new Date(Date.now() - 28 * 24 * 60 * 60 * 1000);
+
+    const [
+      totalUsers,
+      verifiedUsers,
+      totalProducts,
+      totalRentals,
+      totalReports,
+      weeklyProducts,
+      weeklyRentals,
+      topProductCategories,
+    ] = await Promise.all([
+      User.countDocuments(),
+      User.countDocuments({ isVerified: true }),
+      Product.countDocuments(),
+      Rental.countDocuments(),
+      Report.countDocuments(),
+      Product.aggregate([
+        { $match: { createdAt: { $gte: fourWeeksAgo } } },
+        {
+          $group: {
+            _id: { $isoWeek: '$createdAt' },
+            count: { $sum: 1 },
+          },
+        },
+        { $sort: { _id: 1 } },
+      ]),
+      Rental.aggregate([
+        { $match: { createdAt: { $gte: fourWeeksAgo } } },
+        {
+          $group: {
+            _id: { $isoWeek: '$createdAt' },
+            count: { $sum: 1 },
+          },
+        },
+        { $sort: { _id: 1 } },
+      ]),
+      Product.aggregate([
+        { $group: { _id: '$category', count: { $sum: 1 } } },
+        { $sort: { count: -1 } },
+        { $limit: 5 },
+      ]),
+    ]);
+
+    const totalListings = totalProducts + totalRentals;
+    const weeklyMap = new Map();
+    for (const w of weeklyProducts) weeklyMap.set(w._id, (weeklyMap.get(w._id) || 0) + w.count);
+    for (const w of weeklyRentals) weeklyMap.set(w._id, (weeklyMap.get(w._id) || 0) + w.count);
+
+    const listingsPerWeek = Array.from(weeklyMap.entries())
+      .sort(([a], [b]) => a - b)
+      .map(([week, count]) => ({ week, count }));
+
+    return res.json({
+      listingsPerWeek,
+      topCategories: topProductCategories.map((c) => ({ category: c._id, count: c.count })),
+      reportRate: totalListings > 0 ? Number((totalReports / totalListings).toFixed(4)) : 0,
+      verifiedStudentRatio: totalUsers > 0 ? Number((verifiedUsers / totalUsers).toFixed(4)) : 0,
+      totals: { totalUsers, verifiedUsers, totalProducts, totalRentals, totalReports },
+    });
+  } catch (err) {
+    console.error('[ADMIN] Error fetching analytics:', err);
+    return res.status(500).json({ message: 'Error fetching admin analytics' });
+  }
+});
+
 // GET /api/admin/users
 router.get('/users', async (req, res) => {
   try {

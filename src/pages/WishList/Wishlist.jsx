@@ -1,16 +1,13 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { useWishlist } from "../../hooks/useWishlist";
 import "./Wishlist.css";
 
 const Wishlist = () => {
   const navigate = useNavigate();
 
   const [products, setProducts] = useState([]);
-  const [wishlist, setWishlist] = useState(() => {
-    return JSON.parse(
-      localStorage.getItem("campusmart-wishlist") || "[]"
-    );
-  });
+  const { wishlist, removeFromWishlist } = useWishlist();
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -63,17 +60,6 @@ const Wishlist = () => {
 
     fetchWishlistItems();
   }, [wishlist]);
-
-  const removeFromWishlist = (productId) => {
-    const updated = wishlist.filter((id) => id !== productId);
-
-    setWishlist(updated);
-
-    localStorage.setItem(
-      "campusmart-wishlist",
-      JSON.stringify(updated)
-    );
-  };
 
   return (
     <div className="wishlist-page">

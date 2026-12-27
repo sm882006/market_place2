@@ -8,6 +8,7 @@ import User from '../models/User.js';
 import { verifyToken, optionalAuth } from '../middleware/auth.js';
 import { validate, rentalCreateSchema } from '../middleware/validate.js';
 import { escapeRegex, sanitizeSearchQuery } from '../utils/escapeRegex.js';
+import { notifyUserByEmail } from '../utils/emailNotifications.js';
 
 const router = express.Router();
 
@@ -352,6 +353,12 @@ router.post('/:id/rent-request', verifyToken, async (req, res) => {
       data: { rentalId: rental._id, orderId: newOrder._id, requestId },
     });
 
+    void notifyUserByEmail({
+      recipientUsername: rental.ownerUsername,
+      subject: `New rental request for "${rental.name}"`,
+      text: `@${req.user.username} requested to rent "${rental.name}" for ${rentalDays} day(s) (Total: ₹${totalAmount}). Open your profile to approve or decline.`,
+    });
+
     // Find or create Chat
     let chat = await Chat.findOne({
       participants: { $all: [req.user.username, rental.ownerUsername] },
@@ -462,6 +469,12 @@ router.post('/:id/approve-rent', verifyToken, async (req, res) => {
       type: 'order_status',
       link: '/orders',
       data: { rentalId: rental._id, orderId: order ? order._id : null },
+    });
+
+    void notifyUserByEmail({
+      recipientUsername: renterUsername,
+      subject: `Rental request approved for "${rental.name}"`,
+      text: `@${req.user.username} approved your rental for "${rental.name}". Open MarketPICT chat to coordinate pickup.`,
     });
 
     return res.json({

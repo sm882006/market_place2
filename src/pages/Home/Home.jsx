@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import LoginPromptModal from '../../components/LoginPromptModal';
+import { useWishlist } from '../../hooks/useWishlist';
 import './Home.css';
 
 const TRENDING_SEARCHES = [
@@ -128,25 +129,8 @@ const Home = () => {
   const [blockedAction, setBlockedAction] = useState(null);
   const [modalService, setModalService] = useState({ name: 'Campus Marketplace', icon: '🛍️' });
 
-  // Wishlist state synced with localStorage
-  const [wishlist, setWishlist] = useState(() => {
-    try {
-      return JSON.parse(localStorage.getItem('campusmart-wishlist') || '[]');
-    } catch {
-      return [];
-    }
-  });
-
-  const toggleWishlist = (productId) => {
-    setWishlist((prev) => {
-      const updated = prev.includes(productId)
-        ? prev.filter((id) => id !== productId)
-        : [...prev, productId];
-
-      localStorage.setItem('campusmart-wishlist', JSON.stringify(updated));
-      return updated;
-    });
-  };
+  // Shared wishlist state synced with localStorage
+  const { wishlist, toggleWishlist } = useWishlist();
 
   // Handle service navigation: lands on respective page & prompts login if needed
   const handleServiceClick = (route, serviceName, icon) => {

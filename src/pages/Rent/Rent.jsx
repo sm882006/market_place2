@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import LoginPromptModal from '../../components/LoginPromptModal';
+import { useWishlist } from '../../hooks/useWishlist';
 import './Rent.css';
 
 const Rent = () => {
@@ -19,25 +20,8 @@ const Rent = () => {
   const [isRequesting, setIsRequesting] = useState(false);
   const [successMsg, setSuccessMsg] = useState('');
   const [rentSuccessData, setRentSuccessData] = useState(null);
-  // Wishlist state synced with localStorage
-  const [wishlist, setWishlist] = useState(() => {
-    try {
-      return JSON.parse(localStorage.getItem('campusmart-wishlist') || '[]');
-    } catch {
-      return [];
-    }
-  });
-
-  const toggleWishlist = (itemId) => {
-    setWishlist((prev) => {
-      const updated = prev.includes(itemId)
-        ? prev.filter((id) => id !== itemId)
-        : [...prev, itemId];
-
-      localStorage.setItem('campusmart-wishlist', JSON.stringify(updated));
-      return updated;
-    });
-  };
+  // Shared wishlist state synced with localStorage
+  const { wishlist, toggleWishlist } = useWishlist();
 
   // Login prompt modal state
   const [showLoginModal, setShowLoginModal] = useState(false);

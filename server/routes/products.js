@@ -8,6 +8,7 @@ import User from '../models/User.js';
 import { verifyToken, optionalAuth } from '../middleware/auth.js';
 import { validate, productCreateSchema } from '../middleware/validate.js';
 import { escapeRegex, sanitizeSearchQuery } from '../utils/escapeRegex.js';
+import { notifyUserByEmail } from '../utils/emailNotifications.js';
 
 const router = express.Router();
 
@@ -343,6 +344,12 @@ router.post('/:id/buy-request', verifyToken, async (req, res) => {
       data: { productId: product._id, orderId: newOrder._id, requestId },
     });
 
+    void notifyUserByEmail({
+      recipientUsername: product.sellerUsername,
+      subject: `New buy request for "${product.name}"`,
+      text: `@${req.user.username} requested to buy "${product.name}" for ₹${product.price}. Open your profile to approve or decline.`,
+    });
+
     // Find or create chat conversation
     let chat = await Chat.findOne({
       participants: { $all: [req.user.username, product.sellerUsername] },
@@ -438,6 +445,12 @@ router.post('/:id/approve-sale', verifyToken, async (req, res) => {
       type: 'order_status',
       link: '/orders',
       data: { productId: product._id, orderId: order ? order._id : null },
+    });
+
+    void notifyUserByEmail({
+      recipientUsername: buyerUsername,
+      subject: `Buy request approved for "${product.name}"`,
+      text: `@${req.user.username} approved your purchase of "${product.name}". Open MarketPICT chat to coordinate handover.`,
     });
 
     return res.json({
