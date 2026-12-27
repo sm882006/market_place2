@@ -9,6 +9,7 @@ import { verifyToken, optionalAuth } from '../middleware/auth.js';
 import { validate, rentalCreateSchema } from '../middleware/validate.js';
 import { escapeRegex, sanitizeSearchQuery } from '../utils/escapeRegex.js';
 import { notifyUserByEmail } from '../utils/emailNotifications.js';
+import { makeThumbnail } from '../utils/makeThumbnail.js';
 
 const router = express.Router();
 
@@ -34,7 +35,7 @@ router.get('/', optionalAuth, async (req, res) => {
       ownerUsername,
       sortBy,
       page = 1,
-      limit = 100,
+      limit = 20,
     } = req.query;
 
     const query = {};
@@ -67,15 +68,13 @@ router.get('/', optionalAuth, async (req, res) => {
     }
 
     if (search && typeof search === 'string' && search.trim()) {
-      const q = escapeRegex(sanitizeSearchQuery(search, 100));
-      query.$or = [
-        { name: { $regex: q, $options: 'i' } },
-        { description: { $regex: q, $options: 'i' } },
-        { category: { $regex: q, $options: 'i' } },
-      ];
+      query.$text = { $search: sanitizeSearchQuery(search, 100) };
     }
 
-    let sortOption = { createdAt: -1 };
+    const useText = Boolean(query.$text);
+    const projection = useText ? { score: { $meta: 'textScore' } } : {};
+
+    let sortOption = useText ? { score: { $meta: 'textScore' } } : { createdAt: -1 };
     if (sortBy === 'price_asc') sortOption = { rentPerDay: 1 };
     else if (sortBy === 'price_desc') sortOption = { rentPerDay: -1 };
     else if (sortBy === 'date_asc') sortOption = { createdAt: 1 };
@@ -83,16 +82,21 @@ router.get('/', optionalAuth, async (req, res) => {
 
     const pageNum = Math.max(1, parseInt(page, 10) || 1);
     const limitNum = Math.min(50, Math.max(1, parseInt(limit, 10) || 20));
+    const wantTotal = req.query.withTotal === '1' || req.query.withTotal === 'true';
 
     const [rentals, total] = await Promise.all([
-      Rental.find(query)
+      Rental.find(query, projection)
+        .select('-photo -photos')
         .sort(sortOption)
         .skip((pageNum - 1) * limitNum)
-        .limit(limitNum),
-      Rental.countDocuments(query),
+        .limit(limitNum)
+        .lean(),
+      wantTotal ? Rental.countDocuments(query) : Promise.resolve(null),
     ]);
 
-    res.setHeader('X-Total-Count', String(total));
+    if (total !== null) {
+      res.setHeader('X-Total-Count', String(total));
+    }
     res.setHeader('X-Page', String(pageNum));
     res.setHeader('X-Limit', String(limitNum));
 
@@ -179,6 +183,7 @@ router.post('/', verifyToken, validate(rentalCreateSchema), async (req, res) => 
       location: location || 'PICT Campus',
       description: description ? description.trim() : '',
       photo: photoList[0] || '',
+      thumbnail: makeThumbnail(photoList[0] || ''),
       photos: photoList,
       ownerId: req.user._id,
       ownerUsername: req.user.username,
@@ -225,6 +230,10 @@ router.put('/:id', verifyToken, async (req, res) => {
     fields.forEach((f) => {
       if (req.body[f] !== undefined) rental[f] = req.body[f];
     });
+    if (req.body.photo !== undefined || req.body.photos !== undefined) {
+      const primaryPhoto = rental.photos?.length ? rental.photos[0] : rental.photo;
+      rental.thumbnail = makeThumbnail(primaryPhoto);
+    }
 
     await rental.save();
     return res.json(toRentalJson(rental));

@@ -329,7 +329,7 @@ return matchSearch && matchLocation && matchStatus;
                     {filtered.map((item) => (
                         <div key={item.id} className="lostfound-card">
                             <img
-                                src={item.photo || 'https://images.unsplash.com/photo-1589829545856-d10d557cf95f?q=80&w=400&auto=format&fit=crop'}
+                                src={item.thumbnail || item.photo || 'https://images.unsplash.com/photo-1589829545856-d10d557cf95f?q=80&w=400&auto=format&fit=crop'}
                                 alt={item.name}
                                 onError={(e) => {
                                     e.target.onerror = null;
@@ -659,7 +659,7 @@ return matchSearch && matchLocation && matchStatus;
                             alignItems: 'center'
                         }}>
                             <img
-                                src={claimItem.photo || 'https://images.unsplash.com/photo-1589829545856-d10d557cf95f?q=80&w=400&auto=format&fit=crop'}
+                                src={claimItem.thumbnail || claimItem.photo || 'https://images.unsplash.com/photo-1589829545856-d10d557cf95f?q=80&w=400&auto=format&fit=crop'}
                                 alt={claimItem.name}
                                 style={{ width: '56px', height: '56px', objectFit: 'cover', borderRadius: '10px', flexShrink: 0 }}
                             />
@@ -959,7 +959,7 @@ return matchSearch && matchLocation && matchStatus;
                             ×
                         </button>
                         <img
-                            src={selectedItem.photo || 'https://images.unsplash.com/photo-1589829545856-d10d557cf95f?q=80&w=400&auto=format&fit=crop'}
+                            src={selectedItem.thumbnail || selectedItem.photo || 'https://images.unsplash.com/photo-1589829545856-d10d557cf95f?q=80&w=400&auto=format&fit=crop'}
                             alt={selectedItem.name}
                             style={{ width: '100%', height: '190px', objectFit: 'cover', borderRadius: '16px', marginBottom: '16px' }}
                         />

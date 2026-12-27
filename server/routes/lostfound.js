@@ -5,6 +5,7 @@ import Notification from '../models/Notification.js';
 import { verifyToken, optionalAuth } from '../middleware/auth.js';
 import { validate, lostFoundCreateSchema } from '../middleware/validate.js';
 import { escapeRegex, sanitizeSearchQuery } from '../utils/escapeRegex.js';
+import { makeThumbnail } from '../utils/makeThumbnail.js';
 
 const router = express.Router();
 
@@ -25,7 +26,7 @@ const toLfJson = (doc) => {
 // GET /api/lostfound
 router.get('/', optionalAuth, async (req, res) => {
   try {
-    const { type, category, status, search, limit } = req.query;
+    const { type, category, status, search, limit = 20 } = req.query;
     const query = {};
 
     if (type && type !== 'all') {
@@ -46,25 +47,28 @@ router.get('/', optionalAuth, async (req, res) => {
     }
 
     if (search && typeof search === 'string' && search.trim()) {
-      const q = escapeRegex(sanitizeSearchQuery(search, 100));
-      query.$or = [
-        { title: { $regex: q, $options: 'i' } },
-        { description: { $regex: q, $options: 'i' } },
-        { location: { $regex: q, $options: 'i' } },
-        { category: { $regex: q, $options: 'i' } },
-      ];
+      query.$text = { $search: sanitizeSearchQuery(search, 100) };
     }
+
+    const useText = Boolean(query.$text);
+    const projection = useText ? { score: { $meta: 'textScore' } } : {};
+    const sortOption = useText ? { score: { $meta: 'textScore' } } : { createdAt: -1 };
 
     const pageNum = Math.max(1, parseInt(req.query.page, 10) || 1);
     const limitNum = Math.min(50, Math.max(1, parseInt(limit, 10) || 20));
+    const wantTotal = req.query.withTotal === '1' || req.query.withTotal === 'true';
     const [items, total] = await Promise.all([
-      LostFound.find(query)
-        .sort({ createdAt: -1 })
+      LostFound.find(query, projection)
+        .select('-photo -photos')
+        .sort(sortOption)
         .skip((pageNum - 1) * limitNum)
-        .limit(limitNum),
-      LostFound.countDocuments(query),
+        .limit(limitNum)
+        .lean(),
+      wantTotal ? LostFound.countDocuments(query) : Promise.resolve(null),
     ]);
-    res.setHeader('X-Total-Count', String(total));
+    if (total !== null) {
+      res.setHeader('X-Total-Count', String(total));
+    }
     res.setHeader('X-Page', String(pageNum));
     res.setHeader('X-Limit', String(limitNum));
     return res.json(items.map(toLfJson));
@@ -127,6 +131,7 @@ router.post('/', verifyToken, validate(lostFoundCreateSchema), async (req, res) 
       date: date ? new Date(date) : new Date(),
       description: description ? description.trim() : '',
       photo: photo || '',
+      thumbnail: makeThumbnail(photo || ''),
       contact: contact.trim(),
       reporterId: req.user._id,
       reporterUsername: req.user.username,

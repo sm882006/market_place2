@@ -230,7 +230,7 @@ const Rent = () => {
               <div key={item.id} className="product-card">
                 <div style={{ position: 'relative' }}>
                   <img
-                    src={item.photo || 'https://images.unsplash.com/photo-1513542789411-b6a5d4f31634?q=80&w=400&auto=format&fit=crop'}
+                    src={item.thumbnail || item.photo || 'https://images.unsplash.com/photo-1513542789411-b6a5d4f31634?q=80&w=400&auto=format&fit=crop'}
                     alt={item.name}
                     onError={(e) => {
                       e.target.onerror = null;
@@ -341,7 +341,7 @@ const Rent = () => {
               ×
             </button>
             <img
-              src={selectedItem.photo || 'https://images.unsplash.com/photo-1513542789411-b6a5d4f31634?q=80&w=400&auto=format&fit=crop'}
+              src={selectedItem.thumbnail || selectedItem.photo || 'https://images.unsplash.com/photo-1513542789411-b6a5d4f31634?q=80&w=400&auto=format&fit=crop'}
               alt={selectedItem.name}
               style={{ width: '100%', height: '200px', objectFit: 'cover', borderRadius: '16px', marginBottom: '16px' }}
             />

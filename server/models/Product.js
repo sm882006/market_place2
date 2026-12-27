@@ -47,6 +47,10 @@ const productSchema = new mongoose.Schema(
       type: String,
       default: '',
     },
+    thumbnail: {
+      type: String,
+      default: null,
+    },
     photos: [
       {
         type: String,
@@ -103,5 +107,7 @@ const productSchema = new mongoose.Schema(
 
 // Search text index for powerful querying
 productSchema.index({ name: 'text', description: 'text', category: 'text' });
+// Compound index for common list queries (built on server startup)
+productSchema.index({ status: 1, createdAt: -1 });
 
 export default mongoose.models.Product || mongoose.model('Product', productSchema);

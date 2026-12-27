@@ -36,6 +36,10 @@ const lostFoundSchema = new mongoose.Schema(
       type: String,
       default: '',
     },
+    thumbnail: {
+      type: String,
+      default: null,
+    },
     contact: {
       type: String,
       required: [true, 'Contact information is required'],
@@ -70,5 +74,7 @@ const lostFoundSchema = new mongoose.Schema(
 );
 
 lostFoundSchema.index({ title: 'text', description: 'text', location: 'text', category: 'text' });
+// Compound index for common list queries (built on server startup)
+lostFoundSchema.index({ status: 1, createdAt: -1 });
 
 export default mongoose.models.LostFound || mongoose.model('LostFound', lostFoundSchema);

@@ -5,13 +5,15 @@ import http from 'http';
 import { Server } from 'socket.io';
 import cors from 'cors';
 import helmet from 'helmet';
-import rateLimit from 'express-rate-limit';
+import { rateLimit, ipKeyGenerator } from 'express-rate-limit';
+import jwt from 'jsonwebtoken';
 import path from 'path';
 import { fileURLToPath } from 'url';
 
 import { setupSocketHandlers } from './sockets/chatSocket.js';
 import { logger, requestLogger, errorHandler } from './utils/logger.js';
 import { startExpiryJob } from './utils/expiryJob.js';
+import { SECRET_KEY } from './middleware/auth.js';
 
 // Route imports
 import authRouter from './routes/auth.js';
@@ -68,12 +70,26 @@ app.use(requestLogger);
 app.use(express.json({ limit: '15mb' }));
 app.use(express.urlencoded({ extended: true, limit: '15mb' }));
 
-// Rate limiting
+// Rate limiting (per verified user when Authorization header is present, otherwise per IP)
+const API_RATE_LIMIT = Number(process.env.RATE_LIMIT_MAX) || 1000;
 const apiLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  max: 300,
+  max: API_RATE_LIMIT,
   standardHeaders: true,
   legacyHeaders: false,
+  keyGenerator: (req) => {
+    const authHeader = req.headers.authorization;
+    if (authHeader && authHeader.startsWith('Bearer ')) {
+      try {
+        const decoded = jwt.verify(authHeader.split(' ')[1], SECRET_KEY);
+        const userId = decoded.id || decoded._id;
+        if (userId) return `user:${userId}`;
+      } catch {
+        // Invalid token falls back to IP-based limiting
+      }
+    }
+    return ipKeyGenerator(req.ip);
+  },
   message: { message: 'Too many requests, please try again later.' },
 });
 

@@ -354,6 +354,7 @@ const [maxPrice, setMaxPrice] = useState('');
 </button>
                     <img
                       src={
+                        product.thumbnail ||
                         product.photo ||
                         'https://images.unsplash.com/photo-1543002588-bfa74002ed7e?q=80&w=600&auto=format&fit=crop'
                       }
@@ -452,6 +453,7 @@ const [maxPrice, setMaxPrice] = useState('');
 
             <img
               src={
+                selectedProduct.thumbnail ||
                 selectedProduct.photo ||
                 'https://images.unsplash.com/photo-1543002588-bfa74002ed7e?q=80&w=600&auto=format&fit=crop'
               }

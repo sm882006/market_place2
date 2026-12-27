@@ -55,6 +55,10 @@ const rentalSchema = new mongoose.Schema(
       type: String,
       default: '',
     },
+    thumbnail: {
+      type: String,
+      default: null,
+    },
     photos: [{ type: String }],
     ownerId: {
       type: String,
@@ -97,5 +101,7 @@ const rentalSchema = new mongoose.Schema(
 );
 
 rentalSchema.index({ name: 'text', description: 'text', category: 'text' });
+// Compound index for common list queries (built on server startup)
+rentalSchema.index({ status: 1, createdAt: -1 });
 
 export default mongoose.models.Rental || mongoose.model('Rental', rentalSchema);
