@@ -5,7 +5,27 @@ const JWT_SECRET = process.env.JWT_SECRET;
 if (!JWT_SECRET || JWT_SECRET.length < 32 || JWT_SECRET.startsWith('replace_with_')) {
   throw new Error('Set JWT_SECRET in .env to a unique value of at least 32 characters.');
 }
-const SECRET_KEY = JWT_SECRET;
+export const SECRET_KEY = JWT_SECRET;
+
+export const authenticateToken = async (token) => {
+  if (!token || typeof token !== 'string') {
+    throw new Error('Authentication token required.');
+  }
+  const decoded = jwt.verify(token, SECRET_KEY);
+  const user = await User.findById(decoded.id || decoded._id);
+  if (!user) {
+    throw new Error('User account no longer exists.');
+  }
+  return {
+    _id: user._id.toString(),
+    id: user._id.toString(),
+    username: user.username,
+    email: user.email,
+    role: user.role,
+    isVerified: user.isVerified,
+    blockedUsers: user.blockedUsers || [],
+  };
+};
 
 export const verifyToken = async (req, res, next) => {
   try {

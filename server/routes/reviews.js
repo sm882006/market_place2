@@ -4,11 +4,12 @@ import Order from '../models/Order.js';
 import User from '../models/User.js';
 import Notification from '../models/Notification.js';
 import { verifyToken } from '../middleware/auth.js';
+import { validate, reviewCreateSchema } from '../middleware/validate.js';
 
 const router = express.Router();
 
 // POST /api/reviews
-router.post('/', verifyToken, async (req, res) => {
+router.post('/', verifyToken, validate(reviewCreateSchema), async (req, res) => {
   try {
     const { orderId, rating, comment } = req.body;
 

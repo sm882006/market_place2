@@ -1,11 +1,12 @@
 import express from 'express';
 import Report from '../models/Report.js';
 import { verifyToken } from '../middleware/auth.js';
+import { validate, reportCreateSchema } from '../middleware/validate.js';
 
 const router = express.Router();
 
 // POST /api/reports
-router.post('/', verifyToken, async (req, res) => {
+router.post('/', verifyToken, validate(reportCreateSchema), async (req, res) => {
   try {
     const { targetType, targetId, targetTitle, reason, details } = req.body;
 

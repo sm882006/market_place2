@@ -9,6 +9,7 @@
     "seed:admin": "node server/scripts/seedAdmin.js",
     "build": "vite build",
     "lint": "eslint .",
+    "test": "node --test test/unit.test.js",
     "preview": "vite preview"
   },
   "dependencies": {
@@ -17,6 +18,8 @@
     "cors": "^2.8.6",
     "dotenv": "^18.0.8",
     "express": "^5.2.1",
+    "express-rate-limit": "^8.7.6",
+    "helmet": "^9.0.0",
     "jsonwebtoken": "^9.0.3",
     "mongoose": "^9.10.1",
     "nodemailer": "^10.1.2",
@@ -24,7 +27,8 @@
     "react-dom": "^19.2.6",
     "react-router-dom": "^7.17.0",
     "socket.io": "^4.8.3",
-    "socket.io-client": "^4.8.3"
+    "socket.io-client": "^4.8.3",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

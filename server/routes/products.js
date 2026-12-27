@@ -6,6 +6,8 @@ import Notification from '../models/Notification.js';
 import Chat from '../models/Chat.js';
 import User from '../models/User.js';
 import { verifyToken, optionalAuth } from '../middleware/auth.js';
+import { validate, productCreateSchema } from '../middleware/validate.js';
+import { escapeRegex, sanitizeSearchQuery } from '../utils/escapeRegex.js';
 
 const router = express.Router();
 
@@ -47,7 +49,8 @@ router.get('/', optionalAuth, async (req, res) => {
     }
 
     if (category && category !== 'All' && category !== 'all') {
-      query.category = { $regex: new RegExp(`^${category}$`, 'i') };
+      const safeCategory = escapeRegex(String(category).trim().slice(0, 60));
+      query.category = { $regex: new RegExp(`^${safeCategory}$`, 'i') };
     }
 
     if (condition && condition !== 'All') {
@@ -68,8 +71,8 @@ router.get('/', optionalAuth, async (req, res) => {
       if (maxPrice) query.price.$lte = Number(maxPrice);
     }
 
-    if (search && search.trim()) {
-      const q = search.trim();
+    if (search && typeof search === 'string' && search.trim()) {
+      const q = escapeRegex(sanitizeSearchQuery(search, 100));
       query.$or = [
         { name: { $regex: q, $options: 'i' } },
         { description: { $regex: q, $options: 'i' } },
@@ -84,10 +87,20 @@ router.get('/', optionalAuth, async (req, res) => {
     else if (sortBy === 'date_desc') sortOption = { createdAt: -1 };
     else if (sortBy === 'views_desc') sortOption = { views: -1 };
 
-    const products = await Product.find(query)
-      .sort(sortOption)
-      .skip((Number(page) - 1) * Number(limit))
-      .limit(Number(limit));
+    const pageNum = Math.max(1, parseInt(page, 10) || 1);
+    const limitNum = Math.min(50, Math.max(1, parseInt(limit, 10) || 20));
+
+    const [products, total] = await Promise.all([
+      Product.find(query)
+        .sort(sortOption)
+        .skip((pageNum - 1) * limitNum)
+        .limit(limitNum),
+      Product.countDocuments(query),
+    ]);
+
+    res.setHeader('X-Total-Count', String(total));
+    res.setHeader('X-Page', String(pageNum));
+    res.setHeader('X-Limit', String(limitNum));
 
     return res.json(products.map(toProductJson));
   } catch (err) {
@@ -153,7 +166,7 @@ router.get('/:id', optionalAuth, async (req, res) => {
 });
 
 // POST /api/products
-router.post('/', verifyToken, async (req, res) => {
+router.post('/', verifyToken, validate(productCreateSchema), async (req, res) => {
   try {
     const {
       name,
@@ -266,26 +279,34 @@ router.post('/:id/buy-request', verifyToken, async (req, res) => {
     const { id } = req.params;
     const { buyerContact, meetingLocation } = req.body;
 
-    const product = await Product.findById(id);
-    if (!product) {
+    const existing = await Product.findById(id).select('sellerUsername status');
+    if (!existing) {
       return res.status(404).json({ message: 'Product not found' });
     }
 
-    if (product.sellerUsername === req.user.username) {
+    if (existing.sellerUsername === req.user.username) {
       return res.status(400).json({ message: 'You cannot request to buy your own product.' });
-    }
-
-    if (product.status !== 'available') {
-      return res.status(400).json({ message: `Product is already ${product.status}.` });
     }
 
     const requestId = 'REQ-BUY-' + Math.floor(1000 + Math.random() * 9000);
 
-    product.status = 'pending';
-    product.pendingBuyerId = req.user._id;
-    product.pendingBuyerUsername = req.user.username;
-    product.requestId = requestId;
-    await product.save();
+    // Atomic conditional update to prevent two buyers from reserving the same item
+    const product = await Product.findOneAndUpdate(
+      { _id: id, status: 'available' },
+      {
+        $set: {
+          status: 'pending',
+          pendingBuyerId: req.user._id,
+          pendingBuyerUsername: req.user.username,
+          requestId,
+        },
+      },
+      { new: true }
+    );
+
+    if (!product) {
+      return res.status(409).json({ message: 'Product is no longer available (already pending or sold).' });
+    }
 
     // Create tracking Order
     const newOrder = await Order.create({

@@ -6,6 +6,8 @@ import Notification from '../models/Notification.js';
 import Chat from '../models/Chat.js';
 import User from '../models/User.js';
 import { verifyToken, optionalAuth } from '../middleware/auth.js';
+import { validate, rentalCreateSchema } from '../middleware/validate.js';
+import { escapeRegex, sanitizeSearchQuery } from '../utils/escapeRegex.js';
 
 const router = express.Router();
 
@@ -45,7 +47,8 @@ router.get('/', optionalAuth, async (req, res) => {
     }
 
     if (category && category !== 'All' && category !== 'all') {
-      query.category = { $regex: new RegExp(`^${category}$`, 'i') };
+      const safeCategory = escapeRegex(String(category).trim().slice(0, 60));
+      query.category = { $regex: new RegExp(`^${safeCategory}$`, 'i') };
     }
 
     if (condition && condition !== 'All') {
@@ -62,8 +65,8 @@ router.get('/', optionalAuth, async (req, res) => {
       if (maxPrice) query.rentPerDay.$lte = Number(maxPrice);
     }
 
-    if (search && search.trim()) {
-      const q = search.trim();
+    if (search && typeof search === 'string' && search.trim()) {
+      const q = escapeRegex(sanitizeSearchQuery(search, 100));
       query.$or = [
         { name: { $regex: q, $options: 'i' } },
         { description: { $regex: q, $options: 'i' } },
@@ -77,10 +80,20 @@ router.get('/', optionalAuth, async (req, res) => {
     else if (sortBy === 'date_asc') sortOption = { createdAt: 1 };
     else if (sortBy === 'date_desc') sortOption = { createdAt: -1 };
 
-    const rentals = await Rental.find(query)
-      .sort(sortOption)
-      .skip((Number(page) - 1) * Number(limit))
-      .limit(Number(limit));
+    const pageNum = Math.max(1, parseInt(page, 10) || 1);
+    const limitNum = Math.min(50, Math.max(1, parseInt(limit, 10) || 20));
+
+    const [rentals, total] = await Promise.all([
+      Rental.find(query)
+        .sort(sortOption)
+        .skip((pageNum - 1) * limitNum)
+        .limit(limitNum),
+      Rental.countDocuments(query),
+    ]);
+
+    res.setHeader('X-Total-Count', String(total));
+    res.setHeader('X-Page', String(pageNum));
+    res.setHeader('X-Limit', String(limitNum));
 
     return res.json(rentals.map(toRentalJson));
   } catch (err) {
@@ -130,7 +143,7 @@ router.get('/:id', optionalAuth, async (req, res) => {
 });
 
 // POST /api/rents
-router.post('/', verifyToken, async (req, res) => {
+router.post('/', verifyToken, validate(rentalCreateSchema), async (req, res) => {
   try {
     const {
       name,
@@ -278,14 +291,27 @@ router.post('/:id/rent-request', verifyToken, async (req, res) => {
     const totalAmount = rentCost + (rental.deposit || 0);
     const requestId = 'REQ-RENT-' + Math.floor(1000 + Math.random() * 9000);
 
-    rental.status = 'pending';
-    rental.pendingRenterId = req.user._id;
-    rental.pendingRenterUsername = req.user.username;
-    rental.pendingDays = rentalDays;
-    rental.pendingStartDate = start;
-    rental.pendingEndDate = end;
-    rental.requestId = requestId;
-    await rental.save();
+    // Atomic conditional update to prevent two concurrent requests overwriting each other
+    const reserved = await Rental.findOneAndUpdate(
+      { _id: id, status: 'available' },
+      {
+        $set: {
+          status: 'pending',
+          pendingRenterId: req.user._id,
+          pendingRenterUsername: req.user.username,
+          pendingDays: rentalDays,
+          pendingStartDate: start,
+          pendingEndDate: end,
+          requestId,
+        },
+      },
+      { new: true }
+    );
+
+    if (!reserved) {
+      return res.status(409).json({ message: 'Rental item is no longer available (already pending or rented).' });
+    }
+    const updatedRental = reserved;
 
     // Create Order record
     const newOrder = await Order.create({
@@ -357,7 +383,7 @@ router.post('/:id/rent-request', verifyToken, async (req, res) => {
 
     return res.json({
       message: `Rental request submitted for ${rentalDays} day(s)!`,
-      rental: toRentalJson(rental),
+      rental: toRentalJson(updatedRental),
       order: newOrder,
       chatId: chat._id,
     });

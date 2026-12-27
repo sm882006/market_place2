@@ -3,6 +3,8 @@ import mongoose from 'mongoose';
 import LostFound from '../models/LostFound.js';
 import Notification from '../models/Notification.js';
 import { verifyToken, optionalAuth } from '../middleware/auth.js';
+import { validate, lostFoundCreateSchema } from '../middleware/validate.js';
+import { escapeRegex, sanitizeSearchQuery } from '../utils/escapeRegex.js';
 
 const router = express.Router();
 
@@ -31,7 +33,8 @@ router.get('/', optionalAuth, async (req, res) => {
     }
 
     if (category && category !== 'All' && category !== 'all') {
-      query.category = { $regex: new RegExp(`^${category}$`, 'i') };
+      const safeCategory = escapeRegex(String(category).trim().slice(0, 60));
+      query.category = { $regex: new RegExp(`^${safeCategory}$`, 'i') };
     }
 
     if (status && status !== 'all') {
@@ -42,8 +45,8 @@ router.get('/', optionalAuth, async (req, res) => {
       }
     }
 
-    if (search && search.trim()) {
-      const q = search.trim();
+    if (search && typeof search === 'string' && search.trim()) {
+      const q = escapeRegex(sanitizeSearchQuery(search, 100));
       query.$or = [
         { title: { $regex: q, $options: 'i' } },
         { description: { $regex: q, $options: 'i' } },
@@ -52,8 +55,18 @@ router.get('/', optionalAuth, async (req, res) => {
       ];
     }
 
-    const resultLimit = limit ? Math.min(Math.max(Number(limit) || 0, 0), 100) : 0;
-    const items = await LostFound.find(query).sort({ createdAt: -1 }).limit(resultLimit);
+    const pageNum = Math.max(1, parseInt(req.query.page, 10) || 1);
+    const limitNum = Math.min(50, Math.max(1, parseInt(limit, 10) || 20));
+    const [items, total] = await Promise.all([
+      LostFound.find(query)
+        .sort({ createdAt: -1 })
+        .skip((pageNum - 1) * limitNum)
+        .limit(limitNum),
+      LostFound.countDocuments(query),
+    ]);
+    res.setHeader('X-Total-Count', String(total));
+    res.setHeader('X-Page', String(pageNum));
+    res.setHeader('X-Limit', String(limitNum));
     return res.json(items.map(toLfJson));
   } catch (err) {
     console.error('[LOSTFOUND] Error fetching items:', err);
@@ -85,7 +98,7 @@ router.get('/:id', optionalAuth, async (req, res) => {
 });
 
 // POST /api/lostfound
-router.post('/', verifyToken, async (req, res) => {
+router.post('/', verifyToken, validate(lostFoundCreateSchema), async (req, res) => {
   try {
     const {
       name,

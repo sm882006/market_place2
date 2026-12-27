@@ -37,7 +37,18 @@ router.get('/', verifyToken, async (req, res) => {
       query = { $or: [{ sellerUsername: username }, { sellerId: userId }] };
     }
 
-    const orders = await Order.find(query).sort({ createdAt: -1 });
+    const pageNum = Math.max(1, parseInt(req.query.page, 10) || 1);
+    const limitNum = Math.min(50, Math.max(1, parseInt(req.query.limit, 10) || 20));
+    const [orders, total] = await Promise.all([
+      Order.find(query)
+        .sort({ createdAt: -1 })
+        .skip((pageNum - 1) * limitNum)
+        .limit(limitNum),
+      Order.countDocuments(query),
+    ]);
+    res.setHeader('X-Total-Count', String(total));
+    res.setHeader('X-Page', String(pageNum));
+    res.setHeader('X-Limit', String(limitNum));
     return res.json(orders.map(toOrderJson));
   } catch (err) {
     console.error('[ORDERS] Error fetching orders:', err);

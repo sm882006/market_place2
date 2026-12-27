@@ -42,7 +42,19 @@ router.get('/stats', async (req, res) => {
 // GET /api/admin/users
 router.get('/users', async (req, res) => {
   try {
-    const users = await User.find().select('-password -verificationCode').sort({ createdAt: -1 });
+    const pageNum = Math.max(1, parseInt(req.query.page, 10) || 1);
+    const limitNum = Math.min(50, Math.max(1, parseInt(req.query.limit, 10) || 20));
+    const [users, total] = await Promise.all([
+      User.find()
+        .select('-password -verificationCode')
+        .sort({ createdAt: -1 })
+        .skip((pageNum - 1) * limitNum)
+        .limit(limitNum),
+      User.countDocuments(),
+    ]);
+    res.setHeader('X-Total-Count', String(total));
+    res.setHeader('X-Page', String(pageNum));
+    res.setHeader('X-Limit', String(limitNum));
     return res.json(users);
   } catch (err) {
     console.error('[ADMIN] Error fetching users:', err);
@@ -68,7 +80,18 @@ router.patch('/users/:id/verify', async (req, res) => {
 // GET /api/admin/reports
 router.get('/reports', async (req, res) => {
   try {
-    const reports = await Report.find().sort({ createdAt: -1 });
+    const pageNum = Math.max(1, parseInt(req.query.page, 10) || 1);
+    const limitNum = Math.min(50, Math.max(1, parseInt(req.query.limit, 10) || 20));
+    const [reports, total] = await Promise.all([
+      Report.find()
+        .sort({ createdAt: -1 })
+        .skip((pageNum - 1) * limitNum)
+        .limit(limitNum),
+      Report.countDocuments(),
+    ]);
+    res.setHeader('X-Total-Count', String(total));
+    res.setHeader('X-Page', String(pageNum));
+    res.setHeader('X-Limit', String(limitNum));
     return res.json(reports);
   } catch (err) {
     console.error('[ADMIN] Error fetching reports:', err);

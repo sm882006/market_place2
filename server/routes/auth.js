@@ -5,6 +5,7 @@ import User from '../models/User.js';
 import PendingSignup from '../models/PendingSignup.js';
 import { isSignupEmailConfigured, sendEmailOtp } from '../utils/signupEmail.js';
 import { verifyToken, generateToken } from '../middleware/auth.js';
+import { validate, signupSchema, loginSchema, profileUpdateSchema } from '../middleware/validate.js';
 
 const router = express.Router();
 
@@ -400,13 +401,13 @@ export const handleGetPublicProfile = async (req, res) => {
 };
 
 // Mount route paths
-router.post('/signup', handleSignup);
-router.post('/register', handleSignup);
+router.post('/signup', validate(signupSchema), handleSignup);
+router.post('/register', validate(signupSchema), handleSignup);
 router.post('/verify-signup-otp', handleVerifySignupOtp);
-router.post('/login', handleLogin);
+router.post('/login', validate(loginSchema), handleLogin);
 router.get('/profile', verifyToken, handleGetProfile);
 router.get('/me', verifyToken, handleGetProfile);
-router.put('/profile', verifyToken, handleUpdateProfile);
+router.put('/profile', verifyToken, validate(profileUpdateSchema), handleUpdateProfile);
 router.post('/send-otp', verifyToken, handleSendOtp);
 router.post('/verify-otp', verifyToken, handleVerifyOtp);
 router.post('/block', verifyToken, handleBlockUser);
