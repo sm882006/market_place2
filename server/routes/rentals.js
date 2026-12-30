@@ -78,19 +78,23 @@ router.get('/', optionalAuth, async (req, res) => {
     const limitNum = Math.min(50, Math.max(1, parseInt(limit, 10) || 20));
     const wantTotal = req.query.withTotal === '1' || req.query.withTotal === 'true';
 
-    const [rentals, total] = await Promise.all([
+    const [docs, total] = await Promise.all([
       Rental.find(query, projection)
         .select('-photo -photos')
         .sort(sortOption)
         .skip((pageNum - 1) * limitNum)
-        .limit(limitNum)
+        .limit(limitNum + 1)
         .lean(),
       wantTotal ? Rental.countDocuments(query) : Promise.resolve(null),
     ]);
 
+    const hasMore = docs.length > limitNum;
+    const rentals = hasMore ? docs.slice(0, limitNum) : docs;
+
     if (total !== null) {
       res.setHeader('X-Total-Count', String(total));
     }
+    res.setHeader('X-Has-More', hasMore ? 'true' : 'false');
     res.setHeader('X-Page', String(pageNum));
     res.setHeader('X-Limit', String(limitNum));
 
