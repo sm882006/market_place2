@@ -188,13 +188,15 @@ async function startServer() {
     if (!isSignupEmailConfigured()) {
       console.warn('[Startup] Email signup is disabled: set SMTP_HOST, SMTP_USER, and SMTP_PASS in .env.');
     }
-    try {
-      await updateAtlasIP();
-    } catch (atlasErr) {
-      console.warn(
-        '[Atlas IP] Could not auto-whitelist IP (proceeding anyway):',
-        atlasErr.response?.data?.detail || atlasErr.response?.data || atlasErr.message
-      );
+    if (process.env.ATLAS_AUTO_WHITELIST === 'true') {
+      try {
+        await updateAtlasIP();
+      } catch (atlasErr) {
+        console.warn(
+          '[Atlas IP] Could not auto-whitelist IP (proceeding anyway):',
+          atlasErr.response?.data?.detail || atlasErr.response?.data || atlasErr.message
+        );
+      }
     }
 
     await mongoose.connect(process.env.MONGODB_URI, {

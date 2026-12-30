@@ -18,7 +18,7 @@ const Rent = lazy(() => import('./pages/Rent/Rent'));
 const RentItem = lazy(() => import('./pages/Rent/RentItem'));
 const LostFound = lazy(() => import('./pages/LostFound/LostFound'));
 const LostFoundItem = lazy(() => import('./pages/LostFound/LostFoundItem'));
-const Wishlist = lazy(() => import("./pages/Wishlist/Wishlist"));
+const Wishlist = lazy(() => import("./pages/WishList/Wishlist"));
 const OrderTracking = lazy(() => import("./pages/Orders/OrderTracking"));
 const AdminDashboard = lazy(() => import("./pages/Admin/AdminDashboard"));
 

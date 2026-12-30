@@ -5,12 +5,18 @@ import User from '../models/User.js';
 
 async function seedAdmin() {
   try {
-    await connectDB();
-    const username = 'Admin';
-    const email = 'marketplacepict@gmail.com';
-    const plainPassword = 'Admin@2006';
-    const role = 'admin';
+    const username = process.env.ADMIN_USERNAME;
+    const email = process.env.ADMIN_EMAIL;
+    const plainPassword = process.env.ADMIN_PASSWORD;
 
+    if (!username || !email || !plainPassword) {
+      throw new Error(
+        'Set ADMIN_USERNAME, ADMIN_EMAIL, and ADMIN_PASSWORD in your environment before running seed:admin.'
+      );
+    }
+
+    await connectDB();
+    const role = 'admin';
     const hashedPassword = await bcrypt.hash(plainPassword, 10);
 
     const existing = await User.findOne({
@@ -25,7 +31,7 @@ async function seedAdmin() {
       existing.isVerified = true;
       if (!existing.department) existing.department = 'PICT Administration';
       await existing.save();
-      console.log('✅ Admin user updated successfully:', existing.toSafeObject());
+      console.log('Admin user updated successfully:', existing.toSafeObject());
     } else {
       const admin = await User.create({
         username,
@@ -35,11 +41,11 @@ async function seedAdmin() {
         isVerified: true,
         department: 'PICT Administration',
       });
-      console.log('✅ Admin user created successfully:', admin.toSafeObject());
+      console.log('Admin user created successfully:', admin.toSafeObject());
     }
     process.exit(0);
   } catch (err) {
-    console.error('❌ Failed to seed admin user:', err);
+    console.error('Failed to seed admin user:', err.message);
     process.exit(1);
   }
 }

@@ -10,17 +10,11 @@ import { validate, productCreateSchema } from '../middleware/validate.js';
 import { escapeRegex, sanitizeSearchQuery } from '../utils/escapeRegex.js';
 import { notifyUserByEmail } from '../utils/emailNotifications.js';
 import { makeThumbnail } from '../utils/makeThumbnail.js';
+import { toJson } from '../utils/toJson.js';
 
 const router = express.Router();
 
-const toProductJson = (doc) => {
-  if (!doc) return null;
-  const obj = doc.toObject ? doc.toObject() : doc;
-  return {
-    ...obj,
-    id: obj._id ? obj._id.toString() : obj.id,
-  };
-};
+const toProductJson = toJson;
 
 // GET /api/products
 router.get('/', optionalAuth, async (req, res) => {

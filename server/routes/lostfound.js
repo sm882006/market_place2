@@ -6,16 +6,15 @@ import { verifyToken, optionalAuth } from '../middleware/auth.js';
 import { validate, lostFoundCreateSchema } from '../middleware/validate.js';
 import { escapeRegex, sanitizeSearchQuery } from '../utils/escapeRegex.js';
 import { makeThumbnail } from '../utils/makeThumbnail.js';
+import { toJson } from '../utils/toJson.js';
 
 const router = express.Router();
 
 const toLfJson = (doc) => {
-  if (!doc) return null;
-  const obj = doc.toObject ? doc.toObject() : doc;
-  const idStr = obj._id ? obj._id.toString() : obj.id;
+  const obj = toJson(doc);
+  if (!obj) return null;
   return {
     ...obj,
-    id: idStr,
     name: obj.title || obj.name,
     title: obj.title || obj.name,
     reportedByUsername: obj.reporterUsername || obj.reportedByUsername,

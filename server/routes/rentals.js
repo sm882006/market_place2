@@ -10,17 +10,11 @@ import { validate, rentalCreateSchema } from '../middleware/validate.js';
 import { escapeRegex, sanitizeSearchQuery } from '../utils/escapeRegex.js';
 import { notifyUserByEmail } from '../utils/emailNotifications.js';
 import { makeThumbnail } from '../utils/makeThumbnail.js';
+import { toJson } from '../utils/toJson.js';
 
 const router = express.Router();
 
-const toRentalJson = (doc) => {
-  if (!doc) return null;
-  const obj = doc.toObject ? doc.toObject() : doc;
-  return {
-    ...obj,
-    id: obj._id ? obj._id.toString() : obj.id,
-  };
-};
+const toRentalJson = toJson;
 
 // GET /api/rents
 router.get('/', optionalAuth, async (req, res) => {

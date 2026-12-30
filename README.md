@@ -12,7 +12,7 @@ server/routes/       HTTP API endpoints
 server/middleware/   Authentication and authorization
 server/sockets/      Socket.IO chat handlers
 server/server.js     API and production frontend entry point
-test/                Integration script
+test/                Unit tests (run with `npm test`)
 ```
 
 The former `backend/` directory was a second JSON-store implementation. The application now uses only `server/`. No JSON files are used for application storage. Records in the original branch's JSON files are **not** automatically imported; keep the original copy if you need that data.
@@ -55,7 +55,7 @@ npm run dev
 
 Open the URL Vite prints (usually `http://localhost:5173`). Vite proxies `/api` and `/socket.io` to port 5001. Check `http://localhost:5001/api/health` for `"database":"connected"`. The API exits on a failed MongoDB connection instead of silently using files.
 
-For a production bundle, run `npm run build`, then `npm run server` and open `http://localhost:5001`. Run `npm run lint` to check code quality. The older `test/integration.test.js` script assumes signup immediately creates an account and needs updating for email OTP before it can be run; it also changes database records, so use a separate test database.
+For a production bundle, run `npm run build`, then `npm run server` and open `http://localhost:5001`. Run `npm run lint` to check code quality and `npm test` to run the unit tests.
 
 ## Data and admin notes
 
