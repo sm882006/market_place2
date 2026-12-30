@@ -764,6 +764,8 @@ const Profile = () => {
                                 {filteredActivities.map((act) => (
                                     <div key={act.id} className="history-item">
                                         <img
+                                            loading="lazy"
+                                            decoding="async"
                                             src={
                                                 act.photo ||
                                                 'https://images.unsplash.com/photo-1543002588-bfa74002ed7e?q=80&w=400&auto=format&fit=crop'

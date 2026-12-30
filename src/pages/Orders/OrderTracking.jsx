@@ -228,7 +228,7 @@ export default function OrderTracking() {
 
               <div className="order-body">
                 {order.photo ? (
-                  <img src={order.photo} alt={order.title} className="order-item-img" />
+                  <img src={order.photo} alt={order.title} className="order-item-img" loading="lazy" decoding="async" />
                 ) : (
                   <div
                     className="order-item-img"

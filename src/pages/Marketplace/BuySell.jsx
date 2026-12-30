@@ -343,6 +343,8 @@ const BuySell = () => {
   {wishlist.includes(product.id) ? '♥' : '♡'}
 </button>
                     <img
+                      loading="lazy"
+                      decoding="async"
                       src={
                         product.thumbnail ||
                         product.photo ||
@@ -479,6 +481,8 @@ const BuySell = () => {
             </button>
 
             <img
+              loading="lazy"
+              decoding="async"
               src={
                 selectedProduct.thumbnail ||
                 selectedProduct.photo ||

@@ -194,7 +194,7 @@ export default function ProductDetailPage() {
         <div className="product-gallery">
           <div className="main-image-wrapper">
             {product.photo ? (
-              <img src={product.photo} alt={product.name} className="main-product-img" />
+              <img src={product.photo} alt={product.name} className="main-product-img" loading="eager" decoding="async" />
             ) : (
               <div style={{ color: '#94a3b8', fontSize: '3rem' }}>📦</div>
             )}
@@ -369,6 +369,8 @@ export default function ProductDetailPage() {
                     <img
                       src={p.photo}
                       alt={p.name}
+                      loading="lazy"
+                      decoding="async"
                       style={{ width: '100%', height: '100%', objectFit: 'cover' }}
                     />
                   ) : (

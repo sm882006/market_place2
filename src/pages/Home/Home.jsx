@@ -365,7 +365,7 @@ const Home = () => {
               >
                 <div className="card-image-wrap">
                   {item.photo ? (
-                    <img src={item.photo} alt={item.title} className="card-photo" loading="lazy" />
+                    <img src={item.photo} alt={item.title} className="card-photo" loading="lazy" decoding="async" />
                   ) : (
                     <div className="card-photo-placeholder" aria-hidden="true">📦</div>
                   )}

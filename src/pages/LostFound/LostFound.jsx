@@ -346,6 +346,8 @@ const LostFound = () => {
                     {filtered.map((item) => (
                         <div key={item.id} className="lostfound-card">
                             <img
+                                loading="lazy"
+                                decoding="async"
                                 src={item.thumbnail || item.photo || 'https://images.unsplash.com/photo-1589829545856-d10d557cf95f?q=80&w=400&auto=format&fit=crop'}
                                 alt={item.name}
                                 onError={(e) => {
@@ -715,6 +717,8 @@ const LostFound = () => {
                             alignItems: 'center'
                         }}>
                             <img
+                                loading="lazy"
+                                decoding="async"
                                 src={claimItem.thumbnail || claimItem.photo || 'https://images.unsplash.com/photo-1589829545856-d10d557cf95f?q=80&w=400&auto=format&fit=crop'}
                                 alt={claimItem.name}
                                 style={{ width: '56px', height: '56px', objectFit: 'cover', borderRadius: '10px', flexShrink: 0 }}
@@ -890,6 +894,8 @@ const LostFound = () => {
                                 {proofForm.proofPhoto && (
                                     <div style={{ marginTop: '8px' }}>
                                         <img
+                                            loading="lazy"
+                                            decoding="async"
                                             src={proofForm.proofPhoto}
                                             alt="Proof preview"
                                             style={{ height: '60px', borderRadius: '8px', objectFit: 'cover', border: '1px solid #cbd5e1' }}
@@ -1015,6 +1021,8 @@ const LostFound = () => {
                             ×
                         </button>
                         <img
+                            loading="lazy"
+                            decoding="async"
                             src={selectedItem.thumbnail || selectedItem.photo || 'https://images.unsplash.com/photo-1589829545856-d10d557cf95f?q=80&w=400&auto=format&fit=crop'}
                             alt={selectedItem.name}
                             style={{ width: '100%', height: '190px', objectFit: 'cover', borderRadius: '16px', marginBottom: '16px' }}

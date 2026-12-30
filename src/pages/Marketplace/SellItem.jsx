@@ -223,7 +223,7 @@ const SellItem = () => {
     </>
   ) : (
     <div className="image-preview">
-      <img src={form.photo} alt="Product preview" />
+      <img src={form.photo} alt="Product preview" loading="lazy" decoding="async" />
 
       <p>✓ Image selected</p>
 

@@ -126,6 +126,8 @@ const Wishlist = () => {
                   <div className="wishlist-image-wrapper">
 
                     <img
+                      loading="lazy"
+                      decoding="async"
                       src={
                         product.photo ||
                         "https://images.unsplash.com/photo-1543002588-bfa74002ed7e?q=80&w=600&auto=format&fit=crop"
