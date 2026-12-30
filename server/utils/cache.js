@@ -1,7 +1,6 @@
 import Redis from 'ioredis';
 
 let client = null;
-let loggedDisabled = false;
 
 export const getRedisClient = () => client;
 
@@ -20,8 +19,6 @@ if (process.env.REDIS_URL) {
   client.on('error', (err) => {
     console.warn('[Redis] error:', err.message);
   });
-} else if (!loggedDisabled) {
-  loggedDisabled = true;
 }
 
 export function buildListCacheKey(prefix, query = {}) {
