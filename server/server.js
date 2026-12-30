@@ -65,7 +65,11 @@ setupSocketHandlers(io);
 
 // Middleware
 app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
-app.use(cors({ origin: corsOrigin, credentials: true }));
+app.use(cors({
+  origin: corsOrigin,
+  credentials: true,
+  exposedHeaders: ['X-Total-Count', 'X-Page', 'X-Limit', 'X-Has-More'],
+}));
 app.use(requestLogger);
 app.use(express.json({ limit: '15mb' }));
 app.use(express.urlencoded({ extended: true, limit: '15mb' }));
