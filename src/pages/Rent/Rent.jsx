@@ -3,7 +3,10 @@ import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import LoginPromptModal from '../../components/LoginPromptModal';
 import { useWishlist } from '../../hooks/useWishlist';
+import useDebouncedValue from '../../hooks/useDebouncedValue';
 import './Rent.css';
+
+const PAGE_SIZE = 20;
 
 const Rent = () => {
   const navigate = useNavigate();
@@ -13,6 +16,9 @@ const Rent = () => {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState('');
+  const [page, setPage] = useState(1);
+  const [hasMore, setHasMore] = useState(false);
+  const searchTerm = useDebouncedValue(search, 300);
   const [selectedItem, setSelectedItem] = useState(null);
   const [rentDays, setRentDays] = useState(1);
   const [startDate, setStartDate] = useState(() => new Date().toISOString().split('T')[0]);
@@ -34,23 +40,42 @@ const Rent = () => {
     }
   }, [authLoading, token]);
 
-  const fetchRents = useCallback(async () => {
+  const fetchRents = useCallback(async (signal) => {
     try {
       setLoading(true);
-      const res = await fetch('/api/rents?status=available');
+      const params = new URLSearchParams({
+        status: 'available',
+        page: String(page),
+        limit: String(PAGE_SIZE),
+      });
+      if (category) params.set('category', category);
+      if (searchTerm.trim()) params.set('search', searchTerm.trim());
+
+      const res = await fetch(`/api/rents?${params.toString()}`, { signal });
       if (res.ok) {
+        setHasMore(res.headers.get('X-Has-More') === 'true');
         const data = await res.json();
         setRents(data);
       }
     } catch (err) {
-      console.error('Error loading rents:', err);
+      if (err.name !== 'AbortError') {
+        console.error('Error loading rents:', err);
+      }
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) {
+        setLoading(false);
+      }
     }
-  }, []);
+  }, [page, category, searchTerm]);
 
   useEffect(() => {
-    fetchRents();
+    setPage(1);
+  }, [category, searchTerm]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    fetchRents(controller.signal);
+    return () => controller.abort();
   }, [fetchRents]);
 
   // Request to Rent (Generates Request ID & notifies owner with 3 options: Accept, Reject, Chat)
@@ -113,13 +138,7 @@ const Rent = () => {
     }
   };
 
-  const filtered = rents.filter((r) => {
-    const matchSearch =
-      r.name.toLowerCase().includes(search.toLowerCase()) ||
-      (r.description && r.description.toLowerCase().includes(search.toLowerCase()));
-    const matchCategory = !category || r.category.toLowerCase().includes(category.toLowerCase());
-    return matchSearch && matchCategory;
-  });
+  const filtered = rents;
 
   return (
     <div className="marketplace">
@@ -290,6 +309,45 @@ const Rent = () => {
             );
           })}
         </div>
+      )}
+
+      {!loading && (page > 1 || hasMore) && (
+        <nav
+          aria-label="Rent pagination"
+          style={{
+            display: 'flex',
+            justifyContent: 'center',
+            alignItems: 'center',
+            gap: '16px',
+            margin: '28px 0 8px',
+          }}
+        >
+          <button
+            type="button"
+            className="sell-btn"
+            style={{ background: '#ffffff', color: 'var(--text-primary, #0f172a)', border: '1px solid var(--border-subtle, #e2e8f0)' }}
+            disabled={page === 1}
+            onClick={() => {
+              setPage((p) => Math.max(1, p - 1));
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+          >
+            Previous
+          </button>
+          <span style={{ fontWeight: 600 }}>Page {page}</span>
+          <button
+            type="button"
+            className="sell-btn"
+            style={{ background: '#ffffff', color: 'var(--text-primary, #0f172a)', border: '1px solid var(--border-subtle, #e2e8f0)' }}
+            disabled={!hasMore}
+            onClick={() => {
+              setPage((p) => p + 1);
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+          >
+            Next
+          </button>
+        </nav>
       )}
 
       {/* Rent & Details Modal */}

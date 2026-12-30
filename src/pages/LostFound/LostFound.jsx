@@ -2,7 +2,10 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import LoginPromptModal from '../../components/LoginPromptModal';
+import useDebouncedValue from '../../hooks/useDebouncedValue';
 import './LostFound.css';
+
+const PAGE_SIZE = 20;
 
 const LostFound = () => {
     const navigate = useNavigate();
@@ -13,6 +16,9 @@ const LostFound = () => {
     const [search, setSearch] = useState('');
     const [locationFilter, setLocationFilter] = useState('');
     const [statusFilter, setStatusFilter] = useState('');
+    const [page, setPage] = useState(1);
+    const [hasMore, setHasMore] = useState(false);
+    const searchTerm = useDebouncedValue(search, 300);
     
     
     // Details Modal
@@ -67,23 +73,41 @@ const LostFound = () => {
         }
     }, [authLoading, token]);
 
-    const fetchItems = useCallback(async () => {
+    const fetchItems = useCallback(async (signal) => {
         try {
             setLoading(true);
-            const res = await fetch('/api/lostfound');
+            const params = new URLSearchParams({
+                page: String(page),
+                limit: String(PAGE_SIZE),
+            });
+            if (searchTerm.trim()) params.set('search', searchTerm.trim());
+            if (statusFilter) params.set('status', statusFilter);
+
+            const res = await fetch(`/api/lostfound?${params.toString()}`, { signal });
             if (res.ok) {
+                setHasMore(res.headers.get('X-Has-More') === 'true');
                 const data = await res.json();
                 setItems(data);
             }
         } catch (err) {
-            console.error('Error fetching lost & found:', err);
+            if (err.name !== 'AbortError') {
+                console.error('Error fetching lost & found:', err);
+            }
         } finally {
-            setLoading(false);
+            if (!signal?.aborted) {
+                setLoading(false);
+            }
         }
-    }, []);
+    }, [page, searchTerm, statusFilter]);
 
     useEffect(() => {
-        fetchItems();
+        setPage(1);
+    }, [searchTerm, statusFilter, locationFilter]);
+
+    useEffect(() => {
+        const controller = new AbortController();
+        fetchItems(controller.signal);
+        return () => controller.abort();
     }, [fetchItems]);
 
     // Open Proof of Ownership Modal
@@ -201,17 +225,10 @@ const LostFound = () => {
     };
 
     const filtered = items.filter((item) => {
-        const matchSearch =
-            item.name.toLowerCase().includes(search.toLowerCase()) ||
-            (item.description && item.description.toLowerCase().includes(search.toLowerCase()));
         const matchLocation =
-    !locationFilter ||
-    item.location.toLowerCase().includes(locationFilter.toLowerCase());
-
-const matchStatus =
-    !statusFilter || item.status === statusFilter;
-
-return matchSearch && matchLocation && matchStatus;
+            !locationFilter ||
+            item.location.toLowerCase().includes(locationFilter.toLowerCase());
+        return matchLocation;
     });
 
     return (
@@ -416,6 +433,45 @@ return matchSearch && matchLocation && matchStatus;
                         </div>
                     ))}
                 </div>
+            )}
+
+            {!loading && (page > 1 || hasMore) && (
+                <nav
+                    aria-label="Lost and Found pagination"
+                    style={{
+                        display: 'flex',
+                        justifyContent: 'center',
+                        alignItems: 'center',
+                        gap: '16px',
+                        margin: '28px 0 8px',
+                    }}
+                >
+                    <button
+                        type="button"
+                        className="report-btn"
+                        style={{ background: '#ffffff', color: 'var(--text-primary, #0f172a)', border: '1px solid var(--border-subtle, #e2e8f0)' }}
+                        disabled={page === 1}
+                        onClick={() => {
+                            setPage((p) => Math.max(1, p - 1));
+                            window.scrollTo({ top: 0, behavior: 'smooth' });
+                        }}
+                    >
+                        Previous
+                    </button>
+                    <span style={{ fontWeight: 600 }}>Page {page}</span>
+                    <button
+                        type="button"
+                        className="report-btn"
+                        style={{ background: '#ffffff', color: 'var(--text-primary, #0f172a)', border: '1px solid var(--border-subtle, #e2e8f0)' }}
+                        disabled={!hasMore}
+                        onClick={() => {
+                            setPage((p) => p + 1);
+                            window.scrollTo({ top: 0, behavior: 'smooth' });
+                        }}
+                    >
+                        Next
+                    </button>
+                </nav>
             )}
 
             {/* ── SMART MATCHES MODAL ── */}

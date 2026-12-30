@@ -3,7 +3,10 @@ import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import LoginPromptModal from '../../components/LoginPromptModal';
 import { useWishlist } from '../../hooks/useWishlist';
+import useDebouncedValue from '../../hooks/useDebouncedValue';
 import './BuySell.css';
+
+const PAGE_SIZE = 20;
 
 const BuySell = () => {
   const navigate = useNavigate();
@@ -22,29 +25,52 @@ const BuySell = () => {
   const [blockedAction, setBlockedAction] = useState(null);
 
   const [sortBy, setSortBy] = useState('');
-const [maxPrice, setMaxPrice] = useState('');
+  const [maxPrice, setMaxPrice] = useState('');
+  const [page, setPage] = useState(1);
+  const [hasMore, setHasMore] = useState(false);
+  const searchTerm = useDebouncedValue(search, 300);
 
-  
-
-  const fetchProducts = useCallback(async () => {
+  const fetchProducts = useCallback(async (signal) => {
     try {
       setLoading(true);
+      const params = new URLSearchParams({
+        status: 'available',
+        page: String(page),
+        limit: String(PAGE_SIZE),
+      });
+      if (category) params.set('category', category);
+      if (searchTerm.trim()) params.set('search', searchTerm.trim());
+      if (maxPrice) params.set('maxPrice', maxPrice);
+      if (sortBy === 'price-low') params.set('sortBy', 'price_asc');
+      else if (sortBy === 'price-high') params.set('sortBy', 'price_desc');
+      else if (sortBy === 'newest') params.set('sortBy', 'date_desc');
 
-      const res = await fetch('/api/products?status=available');
+      const res = await fetch(`/api/products?${params.toString()}`, { signal });
 
       if (res.ok) {
+        setHasMore(res.headers.get('X-Has-More') === 'true');
         const data = await res.json();
         setProducts(data);
       }
     } catch (err) {
-      console.error('Error loading products:', err);
+      if (err.name !== 'AbortError') {
+        console.error('Error loading products:', err);
+      }
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) {
+        setLoading(false);
+      }
     }
-  }, []);
+  }, [page, category, searchTerm, maxPrice, sortBy]);
 
   useEffect(() => {
-    fetchProducts();
+    setPage(1);
+  }, [category, searchTerm, maxPrice, sortBy]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    fetchProducts(controller.signal);
+    return () => controller.abort();
   }, [fetchProducts]);
 
   const handleBuyRequest = async (product) => {
@@ -117,43 +143,7 @@ const [maxPrice, setMaxPrice] = useState('');
 
   const { wishlist, toggleWishlist } = useWishlist();
 
-  const filtered = products
-  .filter((product) => {
-    const searchValue = search.toLowerCase();
-
-    const matchSearch =
-      product.name?.toLowerCase().includes(searchValue) ||
-      product.description?.toLowerCase().includes(searchValue);
-
-    const matchCategory =
-      !category ||
-      product.category
-        ?.toLowerCase()
-        .includes(category.toLowerCase());
-
-    const matchPrice =
-      !maxPrice || Number(product.price) <= Number(maxPrice);
-
-    return matchSearch && matchCategory && matchPrice;
-  })
-  .sort((a, b) => {
-    if (sortBy === 'price-low') {
-      return Number(a.price) - Number(b.price);
-    }
-
-    if (sortBy === 'price-high') {
-      return Number(b.price) - Number(a.price);
-    }
-
-    if (sortBy === 'newest') {
-      return (
-        new Date(b.createdAt || 0) -
-        new Date(a.createdAt || 0)
-      );
-    }
-
-    return 0;
-  });
+  const filtered = products;
 
   return (
     <div className="marketplace-page">
@@ -430,6 +420,43 @@ const [maxPrice, setMaxPrice] = useState('');
               );
             })}
           </section>
+        )}
+
+        {!loading && (page > 1 || hasMore) && (
+          <nav
+            aria-label="Marketplace pagination"
+            style={{
+              display: 'flex',
+              justifyContent: 'center',
+              alignItems: 'center',
+              gap: '16px',
+              margin: '28px 0 8px',
+            }}
+          >
+            <button
+              type="button"
+              className="btn-secondary"
+              disabled={page === 1}
+              onClick={() => {
+                setPage((p) => Math.max(1, p - 1));
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
+            >
+              Previous
+            </button>
+            <span style={{ fontWeight: 600 }}>Page {page}</span>
+            <button
+              type="button"
+              className="btn-secondary"
+              disabled={!hasMore}
+              onClick={() => {
+                setPage((p) => p + 1);
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
+            >
+              Next
+            </button>
+          </nav>
         )}
       </main>
 
