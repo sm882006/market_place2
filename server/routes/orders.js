@@ -3,6 +3,7 @@ import Order from '../models/Order.js';
 import Notification from '../models/Notification.js';
 import Rental from '../models/Rental.js';
 import { verifyToken } from '../middleware/auth.js';
+import { delPrefix } from '../utils/cache.js';
 
 const router = express.Router();
 
@@ -137,6 +138,7 @@ router.patch('/:id/status', verifyToken, async (req, res) => {
           }
         });
         await rental.save();
+        void delPrefix('rents:list:');
       }
     }
 

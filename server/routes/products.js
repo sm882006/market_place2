@@ -11,8 +11,22 @@ import { escapeRegex, sanitizeSearchQuery } from '../utils/escapeRegex.js';
 import { notifyUserByEmail } from '../utils/emailNotifications.js';
 import { makeThumbnail } from '../utils/makeThumbnail.js';
 import { toJson } from '../utils/toJson.js';
+import { buildListCacheKey, getCache, setCache, delPrefix } from '../utils/cache.js';
 
 const router = express.Router();
+const PRODUCTS_CACHE_PREFIX = 'products:list:';
+
+// Invalidate anonymous list cache after any successful mutating request
+router.use((req, res, next) => {
+  if (req.method !== 'GET' && req.method !== 'HEAD') {
+    res.on('finish', () => {
+      if (res.statusCode >= 200 && res.statusCode < 300) {
+        void delPrefix(PRODUCTS_CACHE_PREFIX);
+      }
+    });
+  }
+  next();
+});
 
 const toProductJson = toJson;
 
@@ -84,6 +98,19 @@ router.get('/', optionalAuth, async (req, res) => {
     const pageNum = Math.max(1, parseInt(page, 10) || 1);
     const limitNum = Math.min(50, Math.max(1, parseInt(limit, 10) || 20));
     const wantTotal = req.query.withTotal === '1' || req.query.withTotal === 'true';
+    const canCache = !req.user && !wantTotal;
+    const cacheKey = canCache ? buildListCacheKey(PRODUCTS_CACHE_PREFIX, req.query) : null;
+
+    if (canCache) {
+      const cached = await getCache(cacheKey);
+      if (cached) {
+        res.setHeader('X-Cache', 'HIT');
+        res.setHeader('X-Has-More', cached.hasMore ? 'true' : 'false');
+        res.setHeader('X-Page', String(cached.page));
+        res.setHeader('X-Limit', String(cached.limit));
+        return res.json(cached.items);
+      }
+    }
 
     const [docs, total] = await Promise.all([
       Product.find(query, projection)
@@ -97,7 +124,12 @@ router.get('/', optionalAuth, async (req, res) => {
 
     const hasMore = docs.length > limitNum;
     const products = hasMore ? docs.slice(0, limitNum) : docs;
+    const payload = products.map(toProductJson);
 
+    if (canCache) {
+      void setCache(cacheKey, { items: payload, hasMore, page: pageNum, limit: limitNum }, 60);
+      res.setHeader('X-Cache', 'MISS');
+    }
     if (total !== null) {
       res.setHeader('X-Total-Count', String(total));
     }
@@ -105,7 +137,7 @@ router.get('/', optionalAuth, async (req, res) => {
     res.setHeader('X-Page', String(pageNum));
     res.setHeader('X-Limit', String(limitNum));
 
-    return res.json(products.map(toProductJson));
+    return res.json(payload);
   } catch (err) {
     console.error('[PRODUCTS] Error fetching products:', err);
     return res.status(500).json({ message: 'Error fetching products' });

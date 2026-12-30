@@ -5,6 +5,7 @@ import Rental from '../models/Rental.js';
 import Order from '../models/Order.js';
 import Report from '../models/Report.js';
 import { verifyToken, requireAdmin } from '../middleware/auth.js';
+import { delPrefix } from '../utils/cache.js';
 
 const router = express.Router();
 
@@ -192,8 +193,10 @@ router.delete('/items/:type/:id', async (req, res) => {
     const { type, id } = req.params;
     if (type === 'product') {
       await Product.findByIdAndDelete(id);
+      void delPrefix('products:list:');
     } else if (type === 'rental') {
       await Rental.findByIdAndDelete(id);
+      void delPrefix('rents:list:');
     } else {
       return res.status(400).json({ message: 'Invalid item type' });
     }
