@@ -9,7 +9,7 @@
     "seed:admin": "node server/scripts/seedAdmin.js",
     "build": "vite build",
     "lint": "eslint .",
-    "test": "node --test test/unit.test.js",
+    "test": "node --test test/unit.test.js test/cache.test.js",
     "preview": "vite preview"
   },
   "dependencies": {
